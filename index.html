@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silent Rail Escape</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #111, #2b0000);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .game-container {
+      width: 900px;
+      max-width: 95%;
+      background: #181818;
+      border: 2px solid #444;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 0 30px rgba(255, 0, 0, 0.25);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 5px 0;
+      letter-spacing: 2px;
+      color: #ffdddd;
+    }
+
+    .subtitle {
+      color: #ccc;
+      margin-bottom: 15px;
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-around;
+      background: #242424;
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      font-weight: bold;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      background: #333;
+      padding: 8px;
+      border-radius: 12px;
+    }
+
+    .cell {
+      height: 60px;
+      background: #555;
+      border: 1px solid #777;
+      border-radius: 6px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 26px;
+      font-weight: bold;
+    }
+
+    .player {
+      background: #0077ff;
+    }
+
+    .zombie {
+      background: #8b0000;
+    }
+
+    .food {
+      background: #ff9800;
+    }
+
+    .flashlight {
+      background: #d6c700;
+      color: black;
+    }
+
+    .exit {
+      background: #008000;
+    }
+
+    .message {
+      margin-top: 15px;
+      min-height: 28px;
+      font-size: 18px;
+      color: #ffdddd;
+      font-weight: bold;
+    }
+
+    .controls {
+      margin-top: 15px;
+      color: #ccc;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    button {
+      margin-top: 15px;
+      background: #b30000;
+      color: white;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #e00000;
+    }
+
+    .game-over {
+      color: #ff5555;
+      font-size: 24px;
+    }
+
+    .win {
+      color: #5cff5c;
+      font-size: 24px;
+    }
+
+    @media (max-width: 700px) {
+      .cell {
+        height: 42px;
+        font-size: 20px;
+      }
+
+      .game-container {
+        padding: 12px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="game-container">
+    <h1>Silent Rail Escape</h1>
+    <p class="subtitle">Escape each train section. Every level gets harder.</p>
+
+    <div class="status">
+      <div>Level: <span id="level">1</span>/5</div>
+      <div>Health: <span id="health">100</span></div>
+      <div>Food: <span id="food">0</span></div>
+      <div>Flashlight: <span id="flashlight">0</span></div>
+      <div>Car: <span id="car">1</span>/10</div>
+    </div>
+
+    <div id="board" class="board"></div>
+
+    <div id="message" class="message">
+      Use arrow keys to move.
+    </div>
+
+    <div class="controls">
+      <strong>Controls:</strong> Arrow Keys = Move | Space = Eat Food<br>
+      Blue = Player | Red = Zombie | Orange = Food | Yellow = Flashlight | Green = Exit
+    </div>
+
+    <button onclick="restartGame()">Restart Game</button>
+  </div>
+
+  <script>
+    const rows = 6;
+    const cols = 10;
+    const maxLevel = 5;
+
+    let level = 1;
+    let player = { row: 2, col: 0 };
+    let health = 100;
+    let food = 0;
+    let flashlight = 0;
+    let gameOver = false;
+    let won = false;
+    let finalWin = false;
+
+    let zombies = [];
+    let foods = [];
+    let flashlights = [];
+
+    const exit = { row: 2, col: 9 };
+
+    const levelData = {
+      1: {
+        zombies: [
+          { row: 1, col: 4 },
+          { row: 4, col: 6 }
+        ],
+        foods: [
+          { row: 0, col: 2 },
+          { row: 5, col: 5 }
+        ],
+        flashlights: [
+          { row: 3, col: 3 }
+        ],
+        zombieDamage: 30
+      },
+
+      2: {
+        zombies: [
+          { row: 1, col: 3 },
+          { row: 4, col: 5 },
+          { row: 2, col: 7 }
+        ],
+        foods: [
+          { row: 0, col: 2 },
+          { row: 5, col: 6 }
+        ],
+        flashlights: [
+          { row: 3, col: 4 }
+        ],
+        zombieDamage: 35
+      },
+
+      3: {
+        zombies: [
+          { row: 0, col: 3 },
+          { row: 2, col: 4 },
+          { row: 4, col: 6 },
+          { row: 5, col: 8 }
+        ],
+        foods: [
+          { row: 5, col: 2 },
+          { row: 1, col: 7 }
+        ],
+        flashlights: [
+          { row: 3, col: 5 }
+        ],
+        zombieDamage: 40
+      },
+
+      4: {
+        zombies: [
+          { row: 0, col: 2 },
+          { row: 1, col: 5 },
+          { row: 3, col: 4 },
+          { row: 4, col: 7 },
+          { row: 5, col: 8 }
+        ],
+        foods: [
+          { row: 5, col: 1 }
+        ],
+        flashlights: [
+          { row: 2, col: 5 }
+        ],
+        zombieDamage: 45
+      },
+
+      5: {
+        zombies: [
+          { row: 0, col: 2 },
+          { row: 1, col: 4 },
+          { row: 2, col: 6 },
+          { row: 3, col: 3 },
+          { row: 4, col: 7 },
+          { row: 5, col: 8 }
+        ],
+        foods: [
+          { row: 5, col: 2 }
+        ],
+        flashlights: [
+          { row: 1, col: 8 }
+        ],
+        zombieDamage: 50
+      }
+    };
+
+    function copyArray(array) {
+      return array.map(item => {
+        return { row: item.row, col: item.col };
+      });
+    }
+
+    function loadLevel(levelNumber) {
+      player = { row: 2, col: 0 };
+      zombies = copyArray(levelData[levelNumber].zombies);
+      foods = copyArray(levelData[levelNumber].foods);
+      flashlights = copyArray(levelData[levelNumber].flashlights);
+      won = false;
+
+      showMessage("Level " + levelNumber + " started. Reach the green exit.");
+      drawBoard();
+    }
+
+    function drawBoard() {
+      const board = document.getElementById("board");
+      board.innerHTML = "";
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = document.createElement("div");
+          cell.classList.add("cell");
+
+          if (player.row === r && player.col === c) {
+            cell.classList.add("player");
+            cell.textContent = "🙂";
+          } else if (isZombie(r, c)) {
+            cell.classList.add("zombie");
+            cell.textContent = "🧟";
+          } else if (isFood(r, c)) {
+            cell.classList.add("food");
+            cell.textContent = "🍞";
+          } else if (isFlashlight(r, c)) {
+            cell.classList.add("flashlight");
+            cell.textContent = "🔦";
+          } else if (exit.row === r && exit.col === c) {
+            cell.classList.add("exit");
+            cell.textContent = "🚪";
+          } else {
+            cell.textContent = "";
+          }
+
+          board.appendChild(cell);
+        }
+      }
+
+      updateStatus();
+    }
+
+    function updateStatus() {
+      document.getElementById("level").textContent = level;
+      document.getElementById("health").textContent = health;
+      document.getElementById("food").textContent = food;
+      document.getElementById("flashlight").textContent = flashlight;
+      document.getElementById("car").textContent = player.col + 1;
+    }
+
+    function isZombie(row, col) {
+      return zombies.some(z => z.row === row && z.col === col);
+    }
+
+    function isFood(row, col) {
+      return foods.some(f => f.row === row && f.col === col);
+    }
+
+    function isFlashlight(row, col) {
+      return flashlights.some(l => l.row === row && l.col === col);
+    }
+
+    function movePlayer(rowChange, colChange) {
+      if (gameOver || finalWin) return;
+
+      const newRow = player.row + rowChange;
+      const newCol = player.col + colChange;
+
+      if (newRow < 0 || newRow >= rows || newCol < 0 || newCol >= cols) {
+        showMessage("You hit the wall of the train.");
+        return;
+      }
+
+      player.row = newRow;
+      player.col = newCol;
+
+      checkFood();
+      checkFlashlight();
+      checkZombie();
+      checkWin();
+
+      if (!gameOver && !won && !finalWin) {
+        moveZombies();
+        checkZombie();
+      }
+
+      drawBoard();
+    }
+
+    function checkFood() {
+      const index = foods.findIndex(f => f.row === player.row && f.col === player.col);
+
+      if (index !== -1) {
+        food++;
+        foods.splice(index, 1);
+        showMessage("You found food. Press Space later to heal.");
+      }
+    }
+
+    function checkFlashlight() {
+      const index = flashlights.findIndex(l => l.row === player.row && l.col === player.col);
+
+      if (index !== -1) {
+        flashlight++;
+        flashlights.splice(index, 1);
+        showMessage("You found a flashlight. It can stop one zombie.");
+      }
+    }
+
+    function checkZombie() {
+      const index = zombies.findIndex(z => z.row === player.row && z.col === player.col);
+
+      if (index !== -1) {
+        if (flashlight > 0) {
+          flashlight--;
+          zombies.splice(index, 1);
+          showMessage("A zombie attacked, but your flashlight saved you.");
+        } else {
+          health -= levelData[level].zombieDamage;
+          showMessage("A zombie attacked you. Health decreased.");
+
+          if (health <= 0) {
+            health = 0;
+            gameOver = true;
+            showMessage("GAME OVER. The zombies caught you.", "game-over");
+          }
+        }
+      }
+    }
+
+    function checkWin() {
+      if (player.row === exit.row && player.col === exit.col) {
+        won = true;
+
+        if (level < maxLevel) {
+          showMessage("Level " + level + " complete. Starting next level...", "win");
+
+          setTimeout(function() {
+            level++;
+            loadLevel(level);
+          }, 1200);
+        } else {
+          finalWin = true;
+          showMessage("YOU ESCAPED ALL 5 LEVELS!", "win");
+        }
+      }
+    }
+
+    function moveZombies() {
+      zombies.forEach(zombie => {
+        let moves = 1;
+
+        if (level >= 4) {
+          moves = 2;
+        }
+
+        for (let i = 0; i < moves; i++) {
+          const direction = Math.floor(Math.random() * 4);
+
+          let newRow = zombie.row;
+          let newCol = zombie.col;
+
+          if (direction === 0) newRow--;
+          if (direction === 1) newRow++;
+          if (direction === 2) newCol--;
+          if (direction === 3) newCol++;
+
+          if (
+            newRow >= 0 &&
+            newRow < rows &&
+            newCol >= 0 &&
+            newCol < cols &&
+            !(newRow === exit.row && newCol === exit.col) &&
+            !(newRow === 2 && newCol === 0)
+          ) {
+            zombie.row = newRow;
+            zombie.col = newCol;
+          }
+        }
+      });
+    }
+
+    function eatFood() {
+      if (gameOver || finalWin) return;
+
+      if (food > 0 && health < 100) {
+        food--;
+        health += 25;
+
+        if (health > 100) {
+          health = 100;
+        }
+
+        showMessage("You ate food and recovered health.");
+      } else if (food <= 0) {
+        showMessage("You do not have food.");
+      } else {
+        showMessage("Your health is already full.");
+      }
+
+      drawBoard();
+    }
+
+    function showMessage(text, className = "") {
+      const message = document.getElementById("message");
+      message.textContent = text;
+      message.className = "message";
+
+      if (className !== "") {
+        message.classList.add(className);
+      }
+    }
+
+    function restartGame() {
+      level = 1;
+      health = 100;
+      food = 0;
+      flashlight = 0;
+      gameOver = false;
+      won = false;
+      finalWin = false;
+
+      loadLevel(level);
+    }
+
+    document.addEventListener("keydown", function(event) {
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        movePlayer(-1, 0);
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        movePlayer(1, 0);
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        movePlayer(0, -1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        movePlayer(0, 1);
+      } else if (event.key === " ") {
+        event.preventDefault();
+        eatFood();
+      }
+    });
+
+    loadLevel(level);
+  </script>
+</body>
+</html>
